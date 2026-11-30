@@ -1803,6 +1803,8 @@ const FDB=[
 ['zlatmix','Zlatni mix / zlatna mešavina (Frikom, frozen)','Fruit & veg','1 portion',150,70,3.2,11.5,.8,3.8,4,.1,25,220,20,.7,22,.5,300,10,0,.4,14,0,40,.12],
 ['cumin','Cumin, ground (kim)','Snacks & drinks','1 tsp',2,375,17.8,44.2,22.3,10.5,2.3,1.5,168,1788,931,66.4,366,4.8,64,7.7,0,3.3,5.4,0,10,.44],
 ['paprikasp','Paprika, ground spice (aleva paprika)','Snacks & drinks','1 tsp',2,282,14.1,54,12.9,34.9,10.3,2.1,68,2280,229,21.1,178,4.3,2463,.9,0,29.1,80.3,0,49,2.1],
+['tompaste','Tomato paste (koncentrat)','Fruit & veg','1 tbsp',16,82,4.3,18.9,.5,4.1,12.2,.1,59,1014,36,3,42,.6,76,21.9,0,4.3,11.4,0,12,.22],
+['passata','Tomato passata / pelat','Fruit & veg','1/2 cup',120,32,1.5,5.8,.2,1.5,4.4,0,180,330,30,1.1,18,.2,35,6,0,1.8,4,0,10,.1],
 ['pekmez','Strawberry pekmez, homemade (800 g fruit : 200 g sugar)','Snacks & drinks','1 tbsp',20,162,.8,40.2,.4,2.5,36.8,0,1,188,20,.5,16,.17,0,29,0,.35,2.7,0,18,.06],
 ['kifla','Kifla (bread roll)','Grains','1 piece',40,290,9,52,4.5,2,3,1.5,520,110,30,2,22,.7,10,0,0,.3,1,0,40,.05],
 ['bread','White bread','Grains','1 slice',28,266,8.9,49.4,3.3,2.7,5.7,.7,490,126,151,3.6,23,.74,0,0,0,.2,1.2,0,111,.1],
@@ -1991,7 +1993,7 @@ $('#fNext').onclick=()=>{const x=new Date(fDay);x.setDate(x.getDate()+1);fDay=dk
 $('#fMeals').addEventListener('click',e=>{const a=e.target.closest('[data-addm]');if(a){addFood(a.dataset.addm);return}const b=e.target.closest('[data-e]');if(b){const en=fday(fDay).entries.find(x=>x.id===b.dataset.e);if(en)amountSheet(foodById(en.f),en.meal,en)}});
 $('#fWater').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const d=fday(fDay),i=+b.dataset.w,full=Math.round(d.water/250);d.water=(i+1===full?i:i+1)*250;save();renderFood()});
 const fnorm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'dj');
-const FSYN={paprika:['pepper','paprika'],aleva:['paprika'],kim:['cumin'],kumin:['cumin'],tikvic:['zucchini'],zlatn:['zlatni'],lignje:['calamar','squid'],squid:['calamar'],calamar:['squid'],sir:['cheese'],hleb:['bread'],hljeb:['bread'],kruh:['bread'],jogurt:['yogurt'],jaj:['egg'],piletin:['chicken'],tunjevin:['tuna'],maslin:['olive'],losos:['salmon'],pirinac:['rice'],riza:['rice'],krompir:['potato'],krumpir:['potato'],jabuk:['apple'],banan:['banana'],mleko:['milk'],mlijeko:['milk'],kolac:['dessert','strudel','cake'],torta:['cake','dessert']};
+const FSYN={paradajz:['tomato'],pelat:['passata','tomato'],koncentrat:['paste'],paprika:['pepper','paprika'],aleva:['paprika'],kim:['cumin'],kumin:['cumin'],tikvic:['zucchini'],zlatn:['zlatni'],lignje:['calamar','squid'],squid:['calamar'],calamar:['squid'],sir:['cheese'],hleb:['bread'],hljeb:['bread'],kruh:['bread'],jogurt:['yogurt'],jaj:['egg'],piletin:['chicken'],tunjevin:['tuna'],maslin:['olive'],losos:['salmon'],pirinac:['rice'],riza:['rice'],krompir:['potato'],krumpir:['potato'],jabuk:['apple'],banan:['banana'],mleko:['milk'],mlijeko:['milk'],kolac:['dessert','strudel','cake'],torta:['cake','dessert']};
 function addFood(meal){const F=FS();let cat='All';
  const b=openSheet(`<div class="shd"><h3>Add to ${esc(meal)}</h3>${closeBtn}</div>
   <input type="search" id="fq" placeholder="Search foods, e.g. chicken, oats, banana" aria-label="Search foods" style="width:100%">
