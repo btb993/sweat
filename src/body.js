@@ -78,6 +78,11 @@ export function buildBody(data,sex){
   for(let i=0;i<n;i++){const y=pos[i*3+1],d=D[i];
     if(isFoot[i])reg[i]=2;else if(leg.test(d))reg[i]=1}
   geo.setAttribute('reg',new THREE.BufferAttribute(reg,1));
+  // how far down the arm each vertex is: 0 torso, 0-1 upper arm, 1-2 forearm
+  const armT=new Float32Array(n);
+  for(let i=0;i<n;i++){const d=D[i],sd=d.slice(-2),seg=(a,c)=>{const p=H[B[a]],v=H[B[c]].clone().sub(p);return Math.min(.98,Math.max(.02,V(pos[i*3],pos[i*3+1],pos[i*3+2]).sub(p).dot(v)/v.lengthSq()))};
+    if(d.startsWith('upperarm'))armT[i]=seg(d,'lowerarm'+sd);else if(d.startsWith('lowerarm'))armT[i]=1+seg(d,'hand'+sd);else if(/^(hand|thumb|index|middle|ring|pinky)/.test(d))armT[i]=2.2}
+  geo.setAttribute('armT',new THREE.BufferAttribute(armT,1));
   // muscle group per vertex, from the bone it follows and which side it faces
   const mus=new Float32Array(n),nor0=geo.attributes.normal;
   for(let i=0;i<n;i++){const d=D[i],x=pos[i*3],y=pos[i*3+1],nz=nor0.getZ(i),nx=nor0.getX(i),sd=d.endsWith('_l')?1:-1,base=d.replace(/_[lr]$/,'');
@@ -96,12 +101,12 @@ export function buildBody(data,sex){
     mus[i]=m}
   geo.setAttribute('mus',new THREE.BufferAttribute(mus,1));
 
-  const U={skinC:{value:new THREE.Color(.52,.27,.165)},hairC:{value:new THREE.Color(.018,.011,.007)},beardA:{value:fem?0:1},topA:{value:fem?1:0},mw:{value:new Float32Array(16)},eye:{value:eye},eyeL:{value:eyeL},eyeR:{value:eyeR},mouthY:{value:mouthY},chinY:{value:chinY},floorY:{value:floor},ankleY:{value:ankle},waistY:{value:waist},kneeY:{value:knee},
+  const U={shY:{value:H[B.upperarm_l].y},topKind:{value:fem?1:0},topC:{value:new THREE.Color('#101114')},shortC:{value:new THREE.Color('#101114')},trimC:{value:new THREE.Color('#b9e61a')},shoeC:{value:new THREE.Color('#bcbfbc')},hemY:{value:knee+.115},bandA:{value:0},wristA:{value:0},scalp:{value:1},hairK:{value:1},curl:{value:0},irisA:{value:new THREE.Color('#3a1d0a')},irisB:{value:new THREE.Color('#1a0c05')},skinC:{value:new THREE.Color(.52,.27,.165)},hairC:{value:new THREE.Color(.018,.011,.007)},beardA:{value:fem?0:1},mw:{value:new Float32Array(16)},eye:{value:eye},eyeL:{value:eyeL},eyeR:{value:eyeR},mouthY:{value:mouthY},chinY:{value:chinY},floorY:{value:floor},ankleY:{value:ankle},waistY:{value:waist},kneeY:{value:knee},
     headZ:{value:H[B.head].z},faceZ:{value:front},muscle:{value:new Float32Array(16)}};
   const mat=new THREE.MeshPhysicalMaterial({roughness:.56,sheen:.35,sheenColor:new THREE.Color('#ff9e7a'),sheenRoughness:.5,clearcoat:.08,clearcoatRoughness:.45});
   mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
-    sh.vertexShader='attribute float reg,mus;uniform float mw[16];varying float vReg,vM;varying vec3 vRest;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvReg=reg;vRest=position;vM=mw[int(mus+.5)];');
-    sh.fragmentShader=`varying float vReg,vM;uniform vec3 skinC,hairC;uniform float beardA,topA;varying vec3 vRest;uniform vec3 eye,eyeL,eyeR;uniform float mouthY,chinY,floorY,ankleY,waistY,kneeY,headZ,faceZ;
+    sh.vertexShader='attribute float reg,mus,armT;uniform float mw[16];varying float vReg,vM,vArm;varying vec3 vRest;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvReg=reg;vArm=armT;vRest=position;vM=mw[int(mus+.5)];');
+    sh.fragmentShader=`varying float vReg,vM,vArm;uniform vec3 skinC,hairC,topC,shortC,trimC,shoeC;uniform float beardA,topKind,shY,hemY,bandA,wristA,scalp;varying vec3 vRest;uniform vec3 eye,eyeL,eyeR;uniform float mouthY,chinY,floorY,ankleY,waistY,kneeY,headZ,faceZ;
 float h3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
 float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y);float b=mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y);return mix(a,b,f.z);}
 `+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -138,21 +143,31 @@ float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mix(mix(h
  float front=smoothstep(headZ-.03,faceZ-.015,z);
  float line=mix(eye.y-.035,eye.y+.062,front); line=mix(line,eye.y+.005,(1.-front)*smoothstep(.05,.075,ax)*step(headZ-.04,z));
  float hair=smoothstep(line-.003,line+.006,y)*smoothstep(headZ-.09,headZ-.07,z+y*.0)*step(eye.y-.04,y);
- col=mix(col,hairC*(0.8+1.4*noise(p*vec3(800.,300.,800.))),hair);
+ col=mix(col,hairC*(0.8+1.4*noise(p*vec3(800.,300.,800.))),hair*scalp);
  // body hair: light on chest and forearms
  float chest=(1.-smoothstep(.6,1.25,length(vec2(x/.11,(y-(waistY+.28))/.085))))*step(0.04,z);
  col=mix(col,vec3(.09,.05,.03),chest*.34*beardA*step(.66,noise(p*vec3(900.,420.,900.))));
- if(topA>.5&&vReg<.5&&ax<.17&&y>waistY+.2&&y<waistY+.375-1.4*max(0.,.055-ax)*step(0.,z)){col=vec3(.02,.021,.025); if(y<waistY+.22)col=vec3(.62,.86,.05);}
- if(vReg>.5&&vReg<1.5&&y<waistY&&y>kneeY+.115){
-   if(y<kneeY+.132) {col=vec3(.62,.86,.05);} else { col=vec3(.018,.019,.022)*(0.85+0.3*noise(p*600.));
-   if(y>waistY-.028) col=vec3(.62,.86,.05);
-   if(abs(z-0.0)<.009&&ax>.13&&y<waistY-.05) col=vec3(.62,.86,.05); } }
- if(vReg>1.5){ col=vec3(.50,.52,.50)*(.92+.12*noise(p*500.));
+ float cloth=.85+.3*noise(p*600.);
+ if(vReg<.5&&topKind>.5){
+   bool arm=vArm>.005, on=false;
+   if(topKind<1.5) on=!arm&&ax<.17&&y>waistY+.2&&y<waistY+.375-1.4*max(0.,.055-ax)*step(0.,z);
+   else { float neck=shY+.045-.09*max(0.,1.-ax/.075)*step(0.,z);
+     on=!arm&&y>waistY-.015&&y<neck&&ax<.21;
+     if(topKind<2.5) on=on&&!(ax>.125&&y>shY-.085)&&!(ax<.055&&y>shY-.045);
+     if(topKind>2.5&&arm) on=vArm<(topKind<3.5?.55:1.9)&&y<shY+.07; }
+   if(on){col=topC*cloth; if(topKind<1.5&&y<waistY+.22)col=trimC; if(topKind>1.5&&!arm&&y<waistY+.006)col=trimC; if(topKind>2.5&&arm&&vArm>(topKind<3.5?.5:1.84))col=trimC;} }
+ if(vReg>.5&&vReg<1.5&&y<waistY&&y>hemY){
+   col=shortC*cloth;
+   if(y<hemY+.017||y>waistY-.028) col=trimC;
+   if(abs(z)<.009&&ax>.13&&y<waistY-.05) col=trimC; }
+ if(vReg>1.5){ col=shoeC*(.92+.12*noise(p*500.));
    if(y<floorY+.028) col=vec3(.80,.81,.78);
-   if(y>floorY+.028&&y<floorY+.037) col=vec3(.62,.86,.05);
+   if(y>floorY+.028&&y<floorY+.037) col=trimC;
    if(y>ankleY-.008) col=vec3(.03,.032,.036); }
+ if(wristA>.5&&vArm>1.84&&vArm<1.975) col=trimC*cloth;
+ if(bandA>.5&&vReg<.5&&y>eye.y+.04&&y<eye.y+.064&&ax<.13) col=trimC*cloth;
  float prim=smoothstep(.5,.6,vM),on=smoothstep(0.,.12,vM);diffuseColor.rgb=mix(col,mix(vec3(1.,.46,.0),vec3(1.,.035,.02),prim),on*mix(.34+.5*vM,.5+.3*vM,prim));}`).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=mix(vec3(.12,.05,.0),vec3(.36,.012,.0),smoothstep(.5,.6,vM))*clamp(vM,0.,1.);')
-    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vReg>1.5||(vReg>.5&&vRest.y<waistY&&vRest.y>kneeY+.115))roughnessFactor=.8;');
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vReg>1.5||(vReg>.5&&vRest.y<waistY&&vRest.y>hemY))roughnessFactor=.8;');
   };
 
   // skeleton (bones keep identity rest rotation)
@@ -163,38 +178,38 @@ float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mix(mix(h
   // eyes: one glossy ball each, iris painted by direction
   const head=bones[B.head];
   const em=new THREE.MeshPhysicalMaterial({roughness:.12,clearcoat:1,clearcoatRoughness:.05});
-  em.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vD;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvD=normalize(position);');
-    sh.fragmentShader='varying vec3 vD;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  em.onBeforeCompile=sh=>{sh.uniforms.irisA=U.irisA;sh.uniforms.irisB=U.irisB;sh.vertexShader='varying vec3 vD;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvD=normalize(position);');
+    sh.fragmentShader='uniform vec3 irisA,irisB;varying vec3 vD;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       float r=length(vD.xy)/max(vD.z,.0)*1.0; if(vD.z<=0.)r=9.;
       vec3 c=vec3(.36,.30,.27)*(1.-.45*smoothstep(.25,.75,abs(vD.y)));
-      vec3 ir=mix(vec3(.16,.075,.025),vec3(.05,.025,.012),smoothstep(.22,.5,r));
+      vec3 ir=mix(irisA,irisB,smoothstep(.22,.5,r));
       c=mix(c,ir,1.-smoothstep(.5,.545,r));c=mix(c,vec3(.004),1.-smoothstep(.2,.23,r));
       diffuseColor.rgb=c;`)};
   for(const e of [eyeL,eyeR]){const ball=new THREE.Mesh(new THREE.SphereGeometry(.0126,40,30),em);ball.position.copy(e).sub(H[B.head]);ball.position.z-=.0004;head.add(ball)}
 
   // short textured hair: a shell over the scalp that fades out at a clean hairline
-  {const p=[],I=[],R=[],L=[],map=new Map(),nor=geo.attributes.normal,sm=THREE.MathUtils.smoothstep,hz=H[B.head].z;
+  {const p=[],I=[],R=[],L=[],G=[],map=new Map(),nor=geo.attributes.normal,sm=THREE.MathUtils.smoothstep,hz=H[B.head].z;
    const line=(x,z)=>{const f=sm(z,hz-.03,front-.015),ax=Math.abs(x);let l=THREE.MathUtils.lerp(eye.y-.03,eye.y+.062+.008*sm(ax,.02,.05),f);
      if(z>hz-.04)l=THREE.MathUtils.lerp(l,eye.y+.012,(1-f)*sm(ax,.05,.075));return l};
    const d=i=>/head|neck/.test(D[i])?pos[i*3+1]-line(pos[i*3],pos[i*3+2]):-1;
    const add=i=>{if(!map.has(i)){const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2];
        const up=sm(y,eye.y+.045,top-.012),fr=sm(z,hz-.01,front-.02),e=sm(d(i),0,.022);
        const t=.0012+e*(.002+.009*up+.009*up*fr),j=.0011*Math.sin(x*520+z*130)*up;
-       map.set(i,p.length/3);L.push(d(i));R.push(x,y,z);
+       map.set(i,p.length/3);L.push(d(i));G.push(nor.getX(i)*t*.6,nor.getY(i)*t+e*.008*up*fr,nor.getZ(i)*t*.6);R.push(x,y,z);
        p.push(x+nor.getX(i)*(t*.55+j)-H[B.head].x,y+nor.getY(i)*t+e*.008*up*fr+j-H[B.head].y,z+nor.getZ(i)*(t*.55)-H[B.head].z)}return map.get(i)};
    for(let i=0;i<idx.length;i+=3){const a=idx[i],b=idx[i+1],c=idx[i+2];if(Math.max(d(a),d(b),d(c))>0&&Math.min(d(a),d(b),d(c))>-.04)I.push(add(a),add(b),add(c))}
-   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('edge',new THREE.Float32BufferAttribute(L,1));g.setAttribute('rest',new THREE.Float32BufferAttribute(R,3));g.setIndex(I);g.computeVertexNormals();
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('edge',new THREE.Float32BufferAttribute(L,1));g.setAttribute('rest',new THREE.Float32BufferAttribute(R,3));g.setAttribute('grow',new THREE.Float32BufferAttribute(G,3));g.setIndex(I);g.computeVertexNormals();
    const hm=new THREE.MeshPhysicalMaterial({color:'#24140b',roughness:.55,sheen:.6,sheenColor:new THREE.Color('#9a6a44'),side:THREE.DoubleSide});
-   hm.onBeforeCompile=sh=>{sh.vertexShader='attribute float edge;attribute vec3 rest;varying float vE;varying vec3 vR;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvE=edge;vR=rest;');
-     sh.fragmentShader=`varying float vE;varying vec3 vR;float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n`+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   hm.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{hairK:U.hairK,curl:U.curl,bandA:U.bandA,trimC:U.trimC,bandY:{value:eye.y}});sh.vertexShader='attribute vec3 grow;uniform float hairK,curl;attribute float edge;attribute vec3 rest;varying float vE;varying vec3 vR;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvE=edge;vR=rest;\ntransformed+=grow*(hairK-1.)+curl*.0065*vec3(sin(rest.y*420.+rest.z*310.),sin(rest.x*390.+rest.z*270.),sin(rest.x*350.+rest.y*300.))*step(.006,edge);');
+     sh.fragmentShader=`uniform float bandA,bandY;uniform vec3 trimC;varying float vE;varying vec3 vR;float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n`+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
        float s=h2(floor(vec2(vR.x*1100.+sin(vR.z*90.)*3.,vR.z*180.+vR.y*160.)));
        if(vE<.0005+.004*h2(floor(vR.xz*1400.)))discard;
-       diffuseColor.rgb*=.6+.9*s;`)};
-   const h=new THREE.Mesh(g,hm);h.castShadow=true;head.add(h);U.hairM=hm;
-   if(fem){const tail=new THREE.CatmullRomCurve3([V(0,eye.y+.07,H[B.head].z-.07),V(0,eye.y+.085,H[B.head].z-.13),V(0,eye.y-.02,H[B.head].z-.165),V(0,eye.y-.15,H[B.head].z-.13)].map(v=>v.sub(H[B.head])));
+       diffuseColor.rgb*=.6+.9*s;if(bandA>.5&&vR.y>bandY+.04&&vR.y<bandY+.064)diffuseColor.rgb=trimC;`)};
+   const h=new THREE.Mesh(g,hm);h.castShadow=true;head.add(h);U.hairM=hm;U.hairMesh=h;
+   {const tail=new THREE.CatmullRomCurve3([V(0,eye.y+.07,H[B.head].z-.07),V(0,eye.y+.085,H[B.head].z-.13),V(0,eye.y-.02,H[B.head].z-.165),V(0,eye.y-.15,H[B.head].z-.13)].map(v=>v.sub(H[B.head])));
      const tg=new THREE.TubeGeometry(tail,24,.03,12,false),tp=tg.attributes.position,c=V();
      for(let i=0;i<=24;i++){tail.getPointAt(i/24,c);const k=i/24,sc=(.55+1.1*Math.sin(Math.PI*Math.min(1,k*.9+.05)))*(1-.75*k*k);for(let j=0;j<=12;j++){const q=i*13+j;tp.setXYZ(q,c.x+(tp.getX(q)-c.x)*sc*1.25,c.y+(tp.getY(q)-c.y)*sc,c.z+(tp.getZ(q)-c.z)*sc)}}
-     tg.computeVertexNormals();const pm=new THREE.MeshPhysicalMaterial({color:'#24140b',roughness:.5,sheen:.6,sheenColor:new THREE.Color('#9a6a44')});const t=new THREE.Mesh(tg,pm);t.castShadow=true;head.add(t);U.tailM=pm}}
+     tg.computeVertexNormals();const pm=new THREE.MeshPhysicalMaterial({color:'#24140b',roughness:.5,sheen:.6,sheenColor:new THREE.Color('#9a6a44')});const t=new THREE.Mesh(tg,pm);t.castShadow=true;head.add(t);U.tailM=pm;U.tail=t;const bn=new THREE.Mesh(new THREE.SphereGeometry(.045,20,16),pm);bn.position.set(0,eye.y+.085,H[B.head].z-.105).sub(H[B.head]);bn.castShadow=true;head.add(bn);U.bun=bn}}
 
   // a few real surface points, used to rest the body on the floor
   const sample=[];for(let i=0;i<n;i+=23)sample.push(i);

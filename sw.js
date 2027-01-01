@@ -1,5 +1,5 @@
 // SWEAT service worker: makes the app open offline.
-const CACHE = 'sweat-v24';
+const CACHE = 'sweat-v25';
 const CORE = ['./', './index.html', './manifest.webmanifest', './coach3d.js', './coach-body-m.js', './coach-body-f.js', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg', './fonts/barlow-condensed-latin-700-italic.woff2', './fonts/barlow-condensed-latin-800-italic.woff2', './fonts/barlow-condensed-latin-900-italic.woff2', './fonts/barlow-condensed-latin-ext-700-italic.woff2', './fonts/barlow-condensed-latin-ext-800-italic.woff2', './fonts/barlow-condensed-latin-ext-900-italic.woff2', './fonts/manrope-latin-ext-wght-normal.woff2', './fonts/manrope-latin-wght-normal.woff2'];
 
 self.addEventListener('install', e => {
