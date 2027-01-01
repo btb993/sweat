@@ -57,6 +57,14 @@ export function buildBody(data,sex){
       if(z>z1-.02)pos[i*3+2]=z1-.02+(z-(z1-.02))*.8+.004});
   }
   taubin(pos,idx,i=>isFoot[i],10);
+  if(!fem){const ey=(data.eyes[0][1]+data.eyes[1][1])/2*S,hz=H[B.head].z,sm=THREE.MathUtils.smoothstep;
+    for(let i=0;i<n;i++){if(!/head|neck/.test(D[i]))continue;const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2];
+      const jaw=sm(y,ey-.135,ey-.108)*(1-sm(y,ey-.078,ey-.045))*sm(z,hz-.012,hz+.025);
+      pos[i*3]=x*(1+.055*jaw);pos[i*3+2]=z+.002*jaw*(1-sm(Math.abs(x),.012,.035))}
+    // open the eyes a little: spread the lids apart
+    for(const c of data.eyes){const cx=c[0]*S,cy=c[1]*S;for(let i=0;i<n;i++){const x=pos[i*3],y=pos[i*3+1];if(!/head/.test(D[i])||pos[i*3+2]<c[2]*S)continue;
+      const r=Math.hypot((x-cx)/.021,(y-cy)/.014);if(r<1)pos[i*3+1]=y+(y-cy)*.42*(1-r*r)}}}
+
 
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
@@ -101,12 +109,12 @@ export function buildBody(data,sex){
     mus[i]=m}
   geo.setAttribute('mus',new THREE.BufferAttribute(mus,1));
 
-  const U={shY:{value:H[B.upperarm_l].y},topKind:{value:fem?1:0},topC:{value:new THREE.Color('#101114')},shortC:{value:new THREE.Color('#101114')},trimC:{value:new THREE.Color('#b9e61a')},shoeC:{value:new THREE.Color('#bcbfbc')},hemY:{value:knee+.115},bandA:{value:0},wristA:{value:0},scalp:{value:1},hairK:{value:1},curl:{value:0},irisA:{value:new THREE.Color('#3a1d0a')},irisB:{value:new THREE.Color('#1a0c05')},skinC:{value:new THREE.Color(.52,.27,.165)},hairC:{value:new THREE.Color(.018,.011,.007)},beardA:{value:fem?0:1},mw:{value:new Float32Array(16)},eye:{value:eye},eyeL:{value:eyeL},eyeR:{value:eyeR},mouthY:{value:mouthY},chinY:{value:chinY},floorY:{value:floor},ankleY:{value:ankle},waistY:{value:waist},kneeY:{value:knee},
+  const U={femK:{value:fem?1:0},shY:{value:H[B.upperarm_l].y},topKind:{value:fem?1:0},topC:{value:new THREE.Color('#101114')},shortC:{value:new THREE.Color('#101114')},trimC:{value:new THREE.Color('#b9e61a')},shoeC:{value:new THREE.Color('#bcbfbc')},hemY:{value:knee+.115},bandA:{value:0},wristA:{value:0},scalp:{value:1},hairK:{value:1},curl:{value:0},irisA:{value:new THREE.Color('#3a1d0a')},irisB:{value:new THREE.Color('#1a0c05')},skinC:{value:new THREE.Color(.52,.27,.165)},hairC:{value:new THREE.Color(.018,.011,.007)},beardA:{value:fem?0:1},mw:{value:new Float32Array(16)},eye:{value:eye},eyeL:{value:eyeL},eyeR:{value:eyeR},mouthY:{value:mouthY},chinY:{value:chinY},floorY:{value:floor},ankleY:{value:ankle},waistY:{value:waist},kneeY:{value:knee},
     headZ:{value:H[B.head].z},faceZ:{value:front},muscle:{value:new Float32Array(16)}};
   const mat=new THREE.MeshPhysicalMaterial({roughness:.56,sheen:.35,sheenColor:new THREE.Color('#ff9e7a'),sheenRoughness:.5,clearcoat:.08,clearcoatRoughness:.45});
   mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
     sh.vertexShader='attribute float reg,mus,armT;uniform float mw[16];varying float vReg,vM,vArm;varying vec3 vRest;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvReg=reg;vArm=armT;vRest=position;vM=mw[int(mus+.5)];');
-    sh.fragmentShader=`varying float vReg,vM,vArm;uniform vec3 skinC,hairC,topC,shortC,trimC,shoeC;uniform float beardA,topKind,shY,hemY,bandA,wristA,scalp;varying vec3 vRest;uniform vec3 eye,eyeL,eyeR;uniform float mouthY,chinY,floorY,ankleY,waistY,kneeY,headZ,faceZ;
+    sh.fragmentShader=`varying float vReg,vM,vArm;uniform vec3 skinC,hairC,topC,shortC,trimC,shoeC;uniform float femK,beardA,topKind,shY,hemY,bandA,wristA,scalp;varying vec3 vRest;uniform vec3 eye,eyeL,eyeR;uniform float mouthY,chinY,floorY,ankleY,waistY,kneeY,headZ,faceZ;
 float h3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
 float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y);float b=mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y);return mix(a,b,f.z);}
 `+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -118,25 +126,32 @@ float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mix(mix(h
  float grv=max(1.-smoothstep(.002,.008,ax),(1.-smoothstep(.003,.011,abs(fract((y-waistY)/.058)-.5)*.058))*(1.-smoothstep(.045,.07,ax)));
  col*=1.-.16*abz*grv;
  // lips
- float lip=(1.-smoothstep(.7,1.15,length(vec2(x/.027,(y-mouthY)/.0095))))*face;
- col=mix(col,vec3(.46,.17,.15),lip*.8);
+ float lip=(1.-smoothstep(.7,1.15,length(vec2(x/.025,(y-mouthY)/.0085))))*face;
+ col=mix(col,mix(skin*vec3(.84,.54,.53),vec3(.42,.16,.14),femK>.5?.7:.22),lip*.85);
  col*=1.-0.35*lip*(1.-smoothstep(.0004,.0016,abs(y-mouthY)));
- // stubble beard + moustache along the jaw
- float jawTop=mix(mouthY-.004,eye.y-.035,smoothstep(.028,.068,ax));
- jawTop+=.004*(noise(p*500.)-.5);
- float beard=smoothstep(jawTop+.012,jawTop-.014,y)*smoothstep(chinY-.032,chinY-.012,y)*smoothstep(headZ-.012,headZ+.012,z)*(1.-lip);
- float must=(1.-smoothstep(.75,1.2,length(vec2(x/.033,(y-(mouthY+.0145))/.0085))))*face*(1.-lip);
- float st=max(beard,must*.85);
- st=max(st,.8*smoothstep(.062,.069,ax)*(1.-smoothstep(headZ+.016,headZ+.03,z))*smoothstep(headZ-.006,headZ+.006,z)*smoothstep(eye.y-.06,eye.y-.04,y)*(1.-smoothstep(eye.y,eye.y+.02,y)));
- st*=beardA;
- col=mix(col,hairC*1.6,st*(0.66+0.3*noise(p*850.)));
- // brows
- float t=clamp((ax-.012)/.048,0.,1.);
- float by=eye.y+.0165+.004*sin(t*2.2)-.002*t;
- float brow=smoothstep(.007,.019,ax)*(1.-smoothstep(.046,.065,ax))*(1.-smoothstep(.6,1.25,abs(y-by)/(.0062*(1.-.55*t))))*face;
- col=mix(col,vec3(.035,.02,.012),brow*(.55+.45*smoothstep(.2,.7,noise(p*vec3(620.,1500.,620.)+vec3(0.,p.x*900.,0.)))));
- col*=1.-.22*(1.-smoothstep(.6,1.5,length(vec2((ax-abs(eyeL.x))/.018,(y-(eye.y+.006))/.007))))*face;
- // lash line
+ // short boxed beard + moustache with a clean cheek line
+ float jawTop=mix(mouthY-.006,eye.y-.04,smoothstep(.026,.07,ax));
+ jawTop+=.004*(noise(p*450.)-.5);
+ float beard=smoothstep(jawTop+.008,jawTop-.01,y)*smoothstep(chinY-.03,chinY-.012,y)*smoothstep(headZ-.008,headZ+.012,z)*(1.-lip);
+ float must=(1.-smoothstep(.8,1.15,length(vec2(x/.031,(y-(mouthY+.0138-.006*smoothstep(.014,.03,ax)))/.0062))))*face*(1.-lip);
+ float burn=smoothstep(.062,.068,ax)*(1.-smoothstep(.071,.074,ax))*(1.-smoothstep(headZ+.012,headZ+.026,z))*smoothstep(headZ-.006,headZ+.006,z)*smoothstep(eye.y-.065,eye.y-.045,y)*(1.-smoothstep(eye.y+.01,eye.y+.03,y));
+ float st=max(max(beard,must*.92),.75*burn)*beardA;
+ float grain=.65*noise(p*vec3(620.,330.,620.))+.35*noise(p*vec3(1250.,800.,1250.));
+ float g2=noise(p*vec3(950.,520.,950.)+3.);
+ vec3 bc=hairC*vec3(.82,.88,.95)*(.34+.14*noise(p*vec3(300.,170.,300.)+7.)+.16*g2*g2);
+ float dens=clamp(st,0.,1.);
+ col=mix(col,bc,dens*clamp(.86+.18*(grain-.5)*2.+.08*dens,0.,.97));
+ // shade under the cheekbone and along the jaw
+ col*=1.-.13*face*(1.-st)*(1.-smoothstep(.5,1.4,length(vec2((ax-.052)/.02,(y-(eye.y-.045))/.014))))*(1.-femK);
+// brows
+ float t=clamp((ax-.01)/.05,0.,1.);
+ float by=eye.y+.0158+.0052*sin(t*2.1)-.0015*t;
+ float bw=(femK>.5?.0038:.0054)*(1.-.55*t*t);
+ float strand=noise(vec3((x*sign(x)-y*1.6)*1500.,(y+ax*.35)*420.,z*300.));
+ float brow=smoothstep(.005,.018,ax)*(1.-smoothstep(.046,.066,ax))*(1.-smoothstep(.45,1.4,abs(y-by)/bw+(strand-.5)*.7))*face;
+ col=mix(col,hairC*.32,brow*(.74+.26*smoothstep(.25,.75,strand)));
+ col*=1.-.12*(1.-smoothstep(.6,1.5,length(vec2((ax-abs(eyeL.x))/.018,(y-(eye.y+.006))/.007))))*face;
+// lash line
  float lx=(ax-abs(eyeL.x))/.017, ly=(y-(eye.y+.0065-0.004*lx*lx))/.0019;
  col=mix(col,vec3(.05,.03,.02),(1.-smoothstep(.6,1.2,length(vec2(lx,ly))))*face*.85);
  // hair hairline: high forehead, short faded sides
@@ -148,8 +163,8 @@ float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mix(mix(h
  float chest=(1.-smoothstep(.6,1.25,length(vec2(x/.11,(y-(waistY+.28))/.085))))*step(0.04,z);
  col=mix(col,vec3(.09,.05,.03),chest*.34*beardA*step(.66,noise(p*vec3(900.,420.,900.))));
  float cloth=.85+.3*noise(p*600.);
- if(vReg<.5&&topKind>.5){
-   bool arm=vArm>.005, on=false;
+ if(vReg<1.5&&topKind>.5){
+   bool arm=vArm>(topKind<2.5?.16:.005), on=false;
    if(topKind<1.5) on=!arm&&ax<.17&&y>waistY+.2&&y<waistY+.375-1.4*max(0.,.055-ax)*step(0.,z);
    else { float neck=shY+.045-.09*max(0.,1.-ax/.075)*step(0.,z);
      on=!arm&&y>waistY-.015&&y<neck&&ax<.21;
@@ -167,7 +182,7 @@ float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mix(mix(h
  if(wristA>.5&&vArm>1.84&&vArm<1.975) col=trimC*cloth;
  if(bandA>.5&&vReg<.5&&y>eye.y+.04&&y<eye.y+.064&&ax<.13) col=trimC*cloth;
  float prim=smoothstep(.5,.6,vM),on=smoothstep(0.,.12,vM);diffuseColor.rgb=mix(col,mix(vec3(1.,.46,.0),vec3(1.,.035,.02),prim),on*mix(.34+.5*vM,.5+.3*vM,prim));}`).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=mix(vec3(.12,.05,.0),vec3(.36,.012,.0),smoothstep(.5,.6,vM))*clamp(vM,0.,1.);')
-    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vReg>1.5||(vReg>.5&&vRest.y<waistY&&vRest.y>hemY))roughnessFactor=.8;');
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vReg>1.5||(vReg>.5&&vRest.y<waistY&&vRest.y>hemY))roughnessFactor=.8;\n{vec3 q=vRest;float jt=mix(mouthY-.006,eye.y-.04,smoothstep(.026,.07,abs(q.x)));if(q.z>headZ-.008&&q.y<jt&&q.y>chinY-.03&&femK<.5)roughnessFactor=.92;}');
   };
 
   // skeleton (bones keep identity rest rotation)
@@ -181,9 +196,9 @@ float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mix(mix(h
   em.onBeforeCompile=sh=>{sh.uniforms.irisA=U.irisA;sh.uniforms.irisB=U.irisB;sh.vertexShader='varying vec3 vD;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvD=normalize(position);');
     sh.fragmentShader='uniform vec3 irisA,irisB;varying vec3 vD;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       float r=length(vD.xy)/max(vD.z,.0)*1.0; if(vD.z<=0.)r=9.;
-      vec3 c=vec3(.36,.30,.27)*(1.-.45*smoothstep(.25,.75,abs(vD.y)));
-      vec3 ir=mix(irisA,irisB,smoothstep(.22,.5,r));
-      c=mix(c,ir,1.-smoothstep(.5,.545,r));c=mix(c,vec3(.004),1.-smoothstep(.2,.23,r));
+      vec3 c=vec3(.52,.47,.44)*(1.-.4*smoothstep(.3,.75,abs(vD.y)));
+      vec3 ir=mix(irisA,irisB,smoothstep(.22,.56,r))*1.25;
+      c=mix(c,ir,1.-smoothstep(.57,.615,r));c*=1.-.6*smoothstep(.5,.57,r)*(1.-smoothstep(.6,.66,r));c=mix(c,vec3(.004),1.-smoothstep(.22,.25,r));c=mix(c,vec3(1.),1.-smoothstep(.055,.085,length(vD.xy-vec2(.11,.14))));
       diffuseColor.rgb=c;`)};
   for(const e of [eyeL,eyeR]){const ball=new THREE.Mesh(new THREE.SphereGeometry(.0126,40,30),em);ball.position.copy(e).sub(H[B.head]);ball.position.z-=.0004;head.add(ball)}
 
@@ -204,7 +219,8 @@ float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mix(mix(h
      sh.fragmentShader=`uniform float bandA,bandY;uniform vec3 trimC;varying float vE;varying vec3 vR;float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n`+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
        float s=h2(floor(vec2(vR.x*1100.+sin(vR.z*90.)*3.,vR.z*180.+vR.y*160.)));
        if(vE<.0005+.004*h2(floor(vR.xz*1400.)))discard;
-       diffuseColor.rgb*=.6+.9*s;if(bandA>.5&&vR.y>bandY+.04&&vR.y<bandY+.064)diffuseColor.rgb=trimC;`)};
+       float st2=h2(floor(vec2(vR.x*420.+sin(vR.z*55.)*2.,vR.y*60.)));diffuseColor.rgb*=(.6+.65*s)*(.78+.55*st2);
+      float side=smoothstep(.045,.068,abs(vR.x))*(1.-smoothstep(bandY+.028,bandY+.062,vR.y));if(h2(floor(vR.xz*2600.+vR.y*1900.))<side*.62)discard;if(bandA>.5&&vR.y>bandY+.04&&vR.y<bandY+.064)diffuseColor.rgb=trimC;`)};
    const h=new THREE.Mesh(g,hm);h.castShadow=true;head.add(h);U.hairM=hm;U.hairMesh=h;
    {const tail=new THREE.CatmullRomCurve3([V(0,eye.y+.07,H[B.head].z-.07),V(0,eye.y+.085,H[B.head].z-.13),V(0,eye.y-.02,H[B.head].z-.165),V(0,eye.y-.15,H[B.head].z-.13)].map(v=>v.sub(H[B.head])));
      const tg=new THREE.TubeGeometry(tail,24,.03,12,false),tp=tg.attributes.position,c=V();

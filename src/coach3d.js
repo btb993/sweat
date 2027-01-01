@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {buildBody} from './body.js';
+import {ROOMS} from './rooms.js';
 
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q0=new THREE.Quaternion(),RAD=Math.PI/180;
 const lerp=(a,b,u)=>a+(b-a)*u;
-let R,S,cam,env,app,floorG,gear={},bodies={},W=0,Hh=0;
+let R,S,cam,env,app,floorG,ringG,shadowG,gear={},bodies={},W=0,Hh=0;
 
 function init(){
   if(R)return;
@@ -22,7 +23,9 @@ function init(){
   gr.addColorStop(0,'rgba(58,62,66,1)');gr.addColorStop(.55,'rgba(40,43,47,.92)');gr.addColorStop(1,'rgba(20,22,24,0)');g.fillStyle=gr;g.fillRect(0,0,256,256);
   const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
   floorG=new THREE.Mesh(new THREE.CircleGeometry(2.4,48),new THREE.MeshStandardMaterial({map:tex,transparent:true,roughness:.85}));floorG.rotation.x=-Math.PI/2;floorG.receiveShadow=true;floorG.position.y=-.002;S.add(floorG);
-  const ring=new THREE.Mesh(new THREE.RingGeometry(1.28,1.295,96),new THREE.MeshBasicMaterial({color:'#d6fb41',transparent:true,opacity:.28}));ring.rotation.x=-Math.PI/2;ring.position.y=.001;S.add(ring);
+  ringG=new THREE.Mesh(new THREE.RingGeometry(1.28,1.295,96),new THREE.MeshBasicMaterial({color:'#d6fb41',transparent:true,opacity:.28}));ringG.rotation.x=-Math.PI/2;ringG.position.y=.001;S.add(ringG);
+  // in a painted room only his shadow falls on the floor
+  shadowG=new THREE.Mesh(new THREE.CircleGeometry(2.4,48),new THREE.ShadowMaterial({opacity:.38}));shadowG.rotation.x=-Math.PI/2;shadowG.receiveShadow=true;shadowG.position.y=-.001;S.add(shadowG);
   cam=new THREE.PerspectiveCamera(28,1,.05,60);
 }
 function body(sex){
@@ -60,6 +63,8 @@ function poser(b){
     root.position.add(p.hip.clone().sub(mid.clone().sub(pel).applyQuaternion(T).add(pel)));
     ['l','r'].forEach((s,i)=>{
       let a=p.arms[i],l=p.legs[i];
+      if(p.behindHead){const sg=i?-1:1,frC=p.fr.clone().applyQuaternion(bend),upC=p.up.clone().applyQuaternion(bend);
+        a={to:joint('head').addScaledVector(side,(side.x<0?-sg:sg)*.075).addScaledVector(frC,-.09).addScaledVector(upC,.06),pole:V(sg,0,0).addScaledVector(frC,.7)}}
       if(a.to){const from=joint('upperarm_'+s),[u,f]=reach(from,a.to,len('upperarm_'+s,'lowerarm_'+s),len('lowerarm_'+s,'hand_'+s),a.pole);a={u,f}}
       aim('upperarm_'+s,'lowerarm_'+s,a.u,Tc);aim('lowerarm_'+s,'hand_'+s,a.f,Q['upperarm_'+s]);
       const hd=p.hands&&p.hands[i];
@@ -123,6 +128,12 @@ function fromDrawing(b,J,sc,pat){
 const D=(x,y,z)=>V(x,y,z).normalize();
 const both=f=>[f(1),f(-1)];
 const SPECIAL={
+  // machines where the thigh stays put and only the shin travels
+  legcurl:(b,t,p)=>{const a=lerp(4,112,t)*RAD;p.legs=both(s=>({u:D(s*.03,-.02,-1),f:D(s*.01,Math.sin(a),-Math.cos(a)),foot:null}));p.ground=null;return p},
+  legext:(b,t,p)=>{const a=lerp(-12,80,t)*RAD;p.legs=both(s=>({u:D(s*.07,-.03,1),f:D(s*.01,-Math.cos(a),Math.sin(a)),foot:null}));return p},
+  warrior1:(b,t,p)=>{const a=lerp(6,174,t)*RAD;p.arms=both(s=>({u:D(s*.13,-Math.cos(a),Math.sin(a)),f:D(s*.07,-Math.cos(a),Math.sin(a))}));p.hands=[null,null];return p},
+  chair:(b,t,p)=>{p.arms=both(s=>({u:D(s*.16,.93,lerp(.1,.62,t)),f:D(s*.08,.93,lerp(.08,.6,t))}));p.hands=[null,null];return p},
+  backsquat:(b,t,p)=>{const u=p.up,fr=p.fr;p.arms=both(s=>({u:V(s*.62,0,0).addScaledVector(u,-.72).addScaledVector(fr,-.34),f:V(-s*.04,0,0).addScaledVector(u,.95).addScaledVector(fr,.18)}));p.hands=[null,null];return p},
   downdog:(b,t)=>({up:D(0,-lerp(.5,.66,t),lerp(.87,.75,t)),fr:D(0,-lerp(.87,.75,t),-lerp(.5,.66,t)),hip:V(0,lerp(.74,.8,t),-.12),ground:0,headTilt:.1,
     arms:both(s=>({u:D(s*.08,-lerp(.8,.76,t),lerp(.6,.65,t)),f:D(0,-lerp(.8,.76,t),lerp(.6,.65,t))})),hands:both(()=>D(0,-.05,1)),
     legs:both(s=>({u:D(s*.03,-lerp(.88,.87,t),-lerp(.47,.5,t)),f:D(0,-lerp(.9,.88,t),-lerp(.43,.48,t)),foot:footQ(1,-lerp(.25,.05,t))}))}),
@@ -202,6 +213,8 @@ const SPECIAL={
     p.legs[1]={u:D(0,-1,.05),f:D(0,-.04,-1),foot:footQ(-1,-.3)};return p}
 };
 
+const DRAWN=new Set(['hydrant','legcurl','legext','warrior1','chair','backsquat']);
+
 /* ---------------- equipment ---------------- */
 const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.45,metalness:.35,...o});
 const iron=M('#2a2d31'),lime=M('#d6fb41',{metalness:.1}),chrome=M('#b9bec4',{metalness:.85,roughness:.25}),pad=M('#1c1e22',{metalness:0,roughness:.8}),matM=M('#33401a',{metalness:0,roughness:.95});
@@ -226,7 +239,7 @@ function scenery(sc,K){
   if(sc==='post')g.add(cyl(.045,2.3,chrome,0,1.15,z(196)));
   if(sc==='bar'){g.add(cyl(.018,1.1,chrome,0,y(21),z(122),Math.PI/2));for(const s of [-.55,.55])g.add(box(.06,y(19),.06,iron,s,y(19)/2,z(122)))}
   const frameM=M('#30343a'),hy=v=>y(v);
-  const seatAt=(hx,hyy,back)=>{g.add(box(.4,.07,.34,pad,0,y(hyy)-.13,z(hx)),rod(V(0,0,z(hx)),V(0,y(hyy)-.16,z(hx)),.035,frameM),box(.55,.05,.5,frameM,0,.025,z(hx)));
+  const seatAt=(hx,hyy,back)=>{g.add(box(.4,.07,.4,pad,0,y(hyy)-.085,z(hx)+.03),rod(V(0,0,z(hx)),V(0,y(hyy)-.11,z(hx)),.035,frameM),box(.55,.05,.5,frameM,0,.025,z(hx)));
     if(back!=null){const o=box(.36,.62,.07,pad,0,y(hyy)+.22,z(hx)-.19);o.rotation.x=-back;g.add(o)}};
   const stack=zz=>{g.add(box(.06,2.1,.06,frameM,-.28,1.05,zz),box(.06,2.1,.06,frameM,.28,1.05,zz),box(.62,.06,.06,frameM,0,2.1,zz),box(.3,.55,.09,iron,0,.4,zz),box(.31,.03,.1,lime,0,.52,zz))};
   if(sc==='seat'){seatAt(100,138,.04);stack(z(60))}
@@ -255,9 +268,10 @@ function poseAt(f,time){
   let p;
   const sp=SPECIAL[f.pat];
   if(sp){const n=f.c.W.length,u=fr.u<.5?2*fr.u*fr.u:1-((-2*fr.u+2)**2)/2,k0=f.key[fr.i%n],k1=f.key[(fr.i+1)%n],t=lerp(k0,k1,u);
-    p=sp(b,t,f.pat==='hydrant'?fromDrawing(b,J,sc,f.pat):undefined)}
+    p=sp(b,t,DRAWN.has(f.pat)?fromDrawing(b,J,sc,f.pat):undefined)}
   else p=fromDrawing(b,J,sc,f.pat);
   if(f.pat==='crunch'||f.pat==='bicycle')p.curl=p.curl||.38*eff+.12;
+  if(f.pat==='crunch'||f.pat==='bicycle'){p.behindHead=true;p.hands=[null,null]}
   if(f.pat==='catcow')p.curl=lerp(.28,-.28,eff);
   if(f.grip)p.grip=true;
   if(f.breathe){p.curl=(p.curl||0)+Math.sin(time*1.6)*.012}
@@ -269,6 +283,10 @@ function place(f,time){
   const {p,fr,eff}=poseAt(f,time),{joint}=f.apply(p);
   const sc=f.c.s,g=gear[sc+f.sex]||(gear[sc+f.sex]=(()=>{const g=scenery(sc,b.K);S.add(g);return g})());g.visible=true;
   const prop=f.ex.prop;
+  if(f.pat==='legext'||f.pat==='legcurl'){let r=gear.roller;if(!r){r=gear.roller=new THREE.Group();r.add(cyl(.055,.44,pad,0,0,0,Math.PI/2),cyl(.018,.52,chrome,0,0,0,Math.PI/2));S.add(r)}r.visible=true;
+    const a=joint('foot_l').lerp(joint('foot_r'),.5),k=joint('calf_l').lerp(joint('calf_r'),.5),d=a.clone().sub(k).normalize();
+    // pad rests on the front of the shin for extensions, behind the ankle for curls
+    const n=f.pat==='legext'?V(0,d.z,-d.y):V(0,-d.z,d.y);r.position.copy(a).addScaledVector(d,-.07).addScaledVector(n,.1)}
   if(prop){const key='p'+prop;let pg=gear[key];if(!pg){pg=gear[key]=new THREE.Group();if(prop==='db')pg.add(dumbbell(),dumbbell());else if(prop==='kb')pg.add(kettle());else pg.add(barbell());S.add(pg)}pg.visible=true;
     const hl=joint('hand_l').lerp(joint('middle_01_l'),.6),hr=joint('hand_r').lerp(joint('middle_01_r'),.6);
     if(prop==='db'){const one=f.pat==='ohext'||f.pat==='goblet';pg.children[0].position.copy(one?hl.clone().lerp(hr,.5):hl);pg.children[1].position.copy(hr);pg.children[1].visible=!one;
@@ -310,7 +328,7 @@ function frameCam(f,aspect){
 }
 const SK={light:'#e9ad8a',tan:'#c98a63',olive:'#b07f55',brown:'#87552f',deep:'#55301c'},HC={black:'#15100d',dark:'#2a1a10',brown:'#4d3019',blond:'#a4814a',ginger:'#8a3f1a',grey:'#6e6a66',white:'#cfcac4',blue:'#1d4d9a',pink:'#b0366f'};
 const CL={black:'#101114',white:'#e9e9e4',grey:'#5b5f66',lime:'#b9e61a',red:'#c4202c',blue:'#1e56c8',teal:'#0f9c8c',orange:'#e4671a',pink:'#d93d7e',purple:'#6a3fc4'};
-const EY={brown:['#3a1d0a','#1a0c05'],hazel:['#7a5a1e','#33230c'],green:['#3f6b3a','#16301a'],blue:['#3c72a8','#12314f'],grey:['#6f7b86','#2a333d']};
+const EY={brown:['#7a431a','#33190a'],hazel:['#7a5a1e','#33230c'],green:['#3f6b3a','#16301a'],blue:['#3c72a8','#12314f'],grey:['#6f7b86','#2a333d']};
 const HAIRK={bald:0,buzz:.22,short:.6,quiff:1,curly:1.9,pony:.85,bun:.75};
 const TOPK={none:0,bra:1,tank:2,tee:3,long:4};
 function looks(f){
@@ -334,8 +352,13 @@ function draw(f,time){
   looks(f);if(!f.lo)measure(f);
   const {fr}=place(f,time);
   if(W!==pw||Hh!==ph){W=pw;Hh=ph;R.setSize(pw,ph,false)}
+  const room=f.headOnly?null:ROOMS[(f.co&&f.co.room)||''];
+  floorG.visible=ringG.visible=!room;shadowG.visible=!!room;
   frameCam(f,pw/ph);R.render(S,cam);
-  const g=cv.getContext('2d');g.clearRect(0,0,pw,ph);g.drawImage(R.domElement,0,0,pw,ph);
+  const g=cv.getContext('2d');g.clearRect(0,0,pw,ph);
+  if(room){cam.updateMatrixWorld();const d=cam.getWorldDirection(V());d.y=0;d.normalize().multiplyScalar(500);d.x+=cam.position.x;d.z+=cam.position.z;d.project(cam);
+    g.save();room(g,pw,ph,Math.max(ph*.48,Math.min(ph*.64,(1-d.y)/2*ph+ph*.28)),f.az*ph*.012);g.restore()}
+  g.drawImage(R.domElement,0,0,pw,ph);
   return fr;
 }
 const SIDEON=new Set(['latraise','pushdown','facepull','walk','idle','highknees','squat','goblet','press','jumpsquat','backsquat','lunge','kneeraise','curl','legswing','calf','hipcircle','wallsit','stepup','swing','rdl','row','ohext','deepsquat']);
@@ -357,4 +380,4 @@ function make(a,host,ex,opt,f={}){
   cv.addEventListener('pointermove',e=>{if(x==null)return;f.az=az0-(e.clientX-x)*.45;if(f.paused||f.manual)draw(f,f.t)});
   return f;
 }
-window.Coach3D={make,draw};
+window.Coach3D={make,draw,probe(f,time){const {joint}=place(f,time),o={};for(const n of ["pelvis","spine_03","head","thigh_l","thigh_r","calf_l","calf_r","foot_l","foot_r","upperarm_l","upperarm_r","lowerarm_l","lowerarm_r","hand_l","hand_r"]){const v=joint(n);o[n]=[v.x,v.y,v.z]}return o}};
