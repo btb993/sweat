@@ -102,6 +102,8 @@ main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 110px}
 .cap i{width:10px;height:10px;border-radius:50%;background:var(--mus);box-shadow:0 0 0 3px rgba(255,59,48,.25)}
 .excard{padding:0;overflow:hidden;cursor:pointer;border:0;text-align:left;color:var(--ink)}
 .excard .stage{aspect-ratio:240/165}
+.fig3d{cursor:grab;touch-action:pan-y}.stage:has(.fig3d),.stage:has(.thumb3d){background:radial-gradient(120% 90% at 50% 18%,#33383d 0%,#191b1e 58%,#0e0f11 100%)}
+.thumb3d{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;display:block}
 .excard .bd{padding:12px 16px 16px;display:flex;flex-direction:column;gap:6px}
 .excard h3{font-size:21px}
 .eqi{display:flex;gap:6px;color:var(--mut)}
@@ -864,10 +866,24 @@ const TF={brd:'beard',mst:'beard',chh:'bhair',arh:'bhair',wb:'sht',pec:'def',fso
 const GR={sk:['#7e4a2e','#b3724a','#dc9f78','#f8d0ae','#e3a882'],sk2:['#5e3420','#87532f','#ac7450','#c99470','#b07a55'],sht:['#0c0c0e','#18181b','#2c2c31','#46464d','#34343a'],sht2:['#08080a','#111113','#1f1f23','#303036','#26262b'],tank:['#07080a','#121418','#22252c','#3d424d','#262a31'],sho:['#9da3ab','#c9ced4','#eceef1','#ffffff','#f1f2f4'],sho2:['#7d838c','#a2a8b0','#c4c9cf','#dadde1','#cbcfd4'],hr:['#0d0805','#1a110b','#2c1e15','#4f3828','#33241a']};
 const SKINS={light:['#f3c9a8','#d6a383'],tan:['#eaa97e','#c98a61'],olive:['#d29a6c','#ad7a50'],brown:['#a86c45','#83502f'],deep:['#6f4127','#53301c']};
 const HAIRC={black:'#151010',dark:'#2b1b12',brown:'#5b3a22',blond:'#a98149',grey:'#7d7b78'};
-const COACH0={fc:'classic',sk:'tan',hs:'quiff',hc:'dark',bs:'full',bulk:1};
+const COACH0={sex:'m',fc:'classic',sk:'tan',hs:'quiff',hc:'dark',bs:'full',bulk:1};
 const coachOf=()=>({...COACH0,...(S.coach||{})});
 const BALL=new Set(['fa2','na2','fdl','ndl','hair','t3','ear']);
-function makeFig(host,ex,opt={}){if(FV[ex.pat]&&(opt.view||viewOf(ex))==='front'&&opt.view!=='side')return makeFront(host,ex,opt);const c=PC[ex.pat]||PC.squat,pr=PROPS[ex.prop]||['',''],hm=(ex.hm||[]).filter(m=>MUS[m]),hs=(ex.hs||[]).filter(m=>MUS[m]&&!hm.includes(m));
+/* 3D coach: loads the engine once, then every figure uses it. The drawn figure stays as the fallback. */
+const C3={state:0,waiting:[]};
+const want3d=()=>S.gfx!=='2d'&&C3.state!==-1;
+function load3d(){if(C3.state)return;C3.state=1;const add=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+ try{const c=document.createElement('canvas');if(!c.getContext('webgl2'))throw 0}catch(e){C3.state=-1;return}
+ Promise.all([add('coach3d.js'),add('coach-body-m.js'),add('coach-body-f.js')]).then(()=>{C3.state=2;upgrade3d()}).catch(()=>{C3.state=-1})}
+function upgrade3d(){for(const f of [...FIGS]){if(f.three||!f.host.isConnected||f.card)continue;const old=f.svg;if(make3d(f.host,f.ex,f.opt||{},f))old.remove()}
+ if($('#coBox'))renderCoach();$$('.excard').forEach(thumb)}
+function make3d(host,ex,opt,into){try{const coach={...(opt.coach||coachOf())};const keep=into?{t:into.t,speed:into.speed,manual:into.manual,paused:into.paused,onPhase:into.onPhase,vis:into.vis}:null;
+  const f=Coach3D.make({PC,frame,joints,LEN},host,ex,{...opt,coach,outfit:S.outfit||'shirtless'},into||{});
+  Object.assign(f,{t:opt.t||0,speed:opt.speed||1,vis:!io,manual:!!opt.manual,paused:false,onPhase:null,r:{},ms:[],opt,front:null},keep||{},{lastI:-1});
+  drawFig(f,f.t);FIGS.add(f);FMAP.set(host,f);if(io){io.unobserve(host);io.observe(host)}return f}catch(e){console.error('3D coach failed',e);C3.state=-1;return null}}
+function makeFig(host,ex,opt={}){if(want3d()){if(C3.state===2){const f=make3d(host,ex,opt);if(f)return f}else load3d()}
+ const f=makeFig2d(host,ex,opt);f.opt=opt;f.ex=ex;return f}
+function makeFig2d(host,ex,opt={}){if(FV[ex.pat]&&(opt.view||viewOf(ex))==='front'&&opt.view!=='side')return makeFront(host,ex,opt);const c=PC[ex.pat]||PC.squat,pr=PROPS[ex.prop]||['',''],hm=(ex.hm||[]).filter(m=>MUS[m]),hs=(ex.hs||[]).filter(m=>MUS[m]&&!hm.includes(m));
  const look=window.__look=S.look||'ink',outfit=window.__outfit=S.outfit||'tank',env=opt.scene||S.scene||'studio',gid='g'+(++SCID);
  let mp='',trk=null;if(opt.path){const sm=[...Array(48)].map((_,i)=>joints(frame(c,c.T*i/48).v)),pick={A:J=>J.A[1],H:J=>J.H,L:J=>J.L[1]},sz=k=>{const xs=sm.map(J=>pick[k](J)[0]),ys=sm.map(J=>pick[k](J)[1]);return Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))};
   trk=['A','H','L'].sort((a,b)=>sz(b)-sz(a))[0];if(sz(trk)>8)mp=`<polyline class="mp" points="${sm.map(J=>pick[trk](J).map(f1).join(',')).join(' ')}"/><circle class="mpd" r="3.2"/>`;else trk=null}
@@ -1005,7 +1021,7 @@ function drawFront(f,time){const fr=frame(f.c,time),K=f.front,a=K[fr.i%K.length]
  const B=frontPaths(p,f.co,f.outfit,time);for(const k in f.r)for(const e of f.r[k])e.setAttribute('d',B[k]||'');return fr}
 const FSIDE=new Set(['lunge']),FONLY=new Set(['sideplank','sideplankk','sideleg','straddle']);const viewOf=ex=>FONLY.has(ex.pat)?'front':FV[ex.pat]?((S.views||{})[ex.id]||(FSIDE.has(ex.pat)?'side':'front')):'side';
 
-function drawFig(f,time){if(f.front){const fr=drawFront(f,time);if(fr.i!==f.lastI){f.lastI=fr.i;if(f.onPhase)f.onPhase(f.c.L[fr.i],fr.i)}return}const fr=frame(f.c,time),J=joints(fr.v);window.__look=f.svg.classList.contains('ink')?'ink':f.svg.classList.contains('trainer')?'trainer':'mannequin';window.__outfit=f.outfit;window.__co=f.co||COACH0;window.__grip=f.grip;const B=bodyPaths(J),r=f.r;
+function drawFig(f,time){if(f.three){const fr=Coach3D.draw(f,time);if(fr.i!==f.lastI){f.lastI=fr.i;if(f.onPhase)f.onPhase(f.c.L[fr.i],fr.i)}return}if(f.front){const fr=drawFront(f,time);if(fr.i!==f.lastI){f.lastI=fr.i;if(f.onPhase)f.onPhase(f.c.L[fr.i],fr.i)}return}const fr=frame(f.c,time),J=joints(fr.v);window.__look=f.svg.classList.contains('ink')?'ink':f.svg.classList.contains('trainer')?'trainer':'mannequin';window.__outfit=f.outfit;window.__co=f.co||COACH0;window.__grip=f.grip;const B=bodyPaths(J),r=f.r;
  for(const k in r)for(const e of r[k])e.setAttribute('d',B[k]||'');
  for(const[e,k]of f.shk){const a=B.ax[k];if(!a){e.setAttribute('d','');continue}const[p,q,,ra,rb]=a,dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy)||1,side=((-dy/L)*LT[0]+(dx/L)*LT[1])>0?-1:1;e.setAttribute('d',half(p,ra*1.02,q,rb*1.02,side))}
  for(const k in f.lg){const a=B.ax[k];if(!a)continue;const[p,q,rr]=a,dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy)||1;let nx=-dy/L,ny=dx/L;if(nx*LT[0]+ny*LT[1]<0){nx=-nx;ny=-ny}const m=mix(p,q,.5),g=f.lg[k];
@@ -1367,7 +1383,8 @@ function renderLibrary(){const q=$('#q').value.toLowerCase(),mine=$('#mine').get
  const hit=e=>(e.hm||[]).some(m=>mSel.includes(m))?2:(e.hs||[]).some(m=>mSel.includes(m))?1:0;
  const list=allEx().filter(e=>(gSel==='All'||e.g===gSel)&&(!q||(e.name+' '+e.mus).toLowerCase().includes(q))&&(!mine||!missing(e).length)&&(!mSel.length||hit(e))).sort((a,b)=>mSel.length?hit(b)-hit(a):0);
  const L=$('#elist');L.innerHTML=list.length?list.map(e=>{const m=missing(e);return`<button class="card excard" data-ex="${esc(e.id)}"><div class="stage"></div><div class="bd"><div style="display:flex;gap:10px;justify-content:space-between"><div><h3>${esc(e.name)}</h3><div class="meta">${esc(e.mus)}</div></div><div style="width:76px;flex:none">${exMap(e,76)}</div></div><div class="row">${gtag(e.g)}<span class="eqi">${(e.req.length?e.req:['none']).map(k=>ico(k)).join('')}</span>${S.videos[e.id]?'<span class="tag">Your video</span>':''}</div>${m.length?`<div class="warn">Needs ${m.map(k=>esc(eqName(k))).join(', ')}</div>`:''}</div></button>`}).join(''):'<div class="empty">No exercises match. Clear the search or filters.</div>';
- $$('.excard',L).forEach(c=>makeFig($('.stage',c),exById(c.dataset.ex),{t:Math.random()*3}))}
+ $$('.excard',L).forEach(thumb)}
+function thumb(c){const ex=exById(c.dataset.ex),h=$('.stage',c);if(want3d()&&PC[ex.pat]){for(const f of FIGS)if(f.host===h)FIGS.delete(f);h.innerHTML=`<img class="thumb3d" loading="lazy" alt="" src="thumbs/${ex.pat}${coachOf().sex==='f'?'-f':''}.webp">`}else if(!h.firstChild)makeFig(h,ex,{t:Math.random()*3})}
 $('#elist').onclick=e=>{const c=e.target.closest('[data-ex]');if(c)showEx(c.dataset.ex)};
 
 function showEx(id){const ex=exById(id),m=missing(ex),v=S.videos[id],custom=S.custom.some(c=>c.id===id),pc=PC[ex.pat]||PC.squat,ld=S.loads[id],pr=S.prs[id];
@@ -1390,7 +1407,7 @@ function showEx(id){const ex=exById(id),m=missing(ex),v=S.videos[id],custom=S.cu
   <div class="row" style="margin-top:16px"><select id="aw" aria-label="Workout">${S.workouts.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}<option value="__new">New workout…</option></select><button class="btn pri" id="ab">Add to workout</button></div>
   ${custom?'<div class="row" style="margin-top:12px"><button class="btn sm" id="ce">Edit exercise</button><button class="btn sm" id="cd">Delete exercise</button></div>':''}</div></div>`,ex.name);
  let f,ghost=false,voice=false,sp=1,path=true;const scr=$('#scr',b);
- const build=()=>{const t=f?f.t:0;$('#bs svg',b)&&$('#bs svg',b).remove();f=makeFig($('#bs',b),ex,{speed:sp*(+S.tempo||1),ghost,path,t,ambient:true});f.vis=true;f.muscles=$('#tgM',b).getAttribute('aria-pressed')==='true';
+ const build=()=>{const t=f?f.t:0;$('#bs .figsvg',b)&&$('#bs .figsvg',b).remove();f=makeFig($('#bs',b),ex,{speed:sp*(+S.tempo||1),ghost,path,t,ambient:true});f.vis=true;f.muscles=$('#tgM',b).getAttribute('aria-pressed')==='true';
   f.onPhase=(l,i)=>{$('#capT',b).textContent=l;if(voice&&!f.paused)say(l,true)};f.lastI=-1;drawFig(f,f.t)};
  build();
  const hp=S.history.filter(h=>h.items&&h.items[id]).slice(0,30).reverse().map(h=>({d:new Date(h.start),v:h.items[id].w||h.items[id].reps||0}));
@@ -1605,7 +1622,7 @@ function openPlayer(w){w=JSON.parse(JSON.stringify(w));w.items.forEach(x=>x.w=wO
  $('#player').hidden=false;document.body.style.overflow='hidden';enter(0);setPlay(false)}
 const IDLE={id:'idle',name:'Rest',pat:'idle',hm:[],hs:[],prop:''};
 function explain(ex,full,dur){const F=formOf(ex),st=(ex.steps||[]).slice(0,full&&dur>=25?2:full?1:0),cu=(ex.cues||[])[0];return[...st,full&&F.e?F.e.split('. ')[0]:'',full?F.b:(cu?'Remember: '+cu:''),!full&&dur>=20?F.t:''].filter(Boolean).map(x=>x.replace(/\.?$/,'.')).join(' ')}
-function setFig(ex,manual,key,force){if(!force&&PL.figK===key)return;{const pv=$('#pView');pv.hidden=!FV[ex.pat]||FONLY.has(ex.pat);pv.textContent=viewOf(ex)==='front'?'Side view':'Front view';pv.onclick=()=>{S.views={...(S.views||{}),[ex.id]:viewOf(ex)==='front'?'side':'front'};save();if(PL.fig)FIGS.delete(PL.fig);setFig(ex,manual,key,true)}}const h=$('#pFig');if(PL.fig)FIGS.delete(PL.fig);h.innerHTML='';PL.fig=makeFig(h,ex,{manual,path:ex.pat!=='idle',ambient:true,muscles:S.pmus==='on'});PL.fig.vis=true;PL.figK=key;PL.fig.speed=(+S.tempo||1)*(manual?1:.85);
+function setFig(ex,manual,key,force){if(!force&&PL.figK===key)return;{const pv=$('#pView');pv.hidden=want3d()||!FV[ex.pat]||FONLY.has(ex.pat);pv.textContent=viewOf(ex)==='front'?'Side view':'Front view';pv.onclick=()=>{S.views={...(S.views||{}),[ex.id]:viewOf(ex)==='front'?'side':'front'};save();if(PL.fig)FIGS.delete(PL.fig);setFig(ex,manual,key,true)}}const h=$('#pFig');if(PL.fig)FIGS.delete(PL.fig);h.innerHTML='';PL.fig=makeFig(h,ex,{manual,path:ex.pat!=='idle',ambient:true,muscles:S.pmus==='on'});PL.fig.vis=true;PL.figK=key;PL.fig.speed=(+S.tempo||1)*(manual?1:.85);
  PL.fig.onPhase=l=>{if(manual&&PL&&PL.playing&&PL.voice&&VOICE.has(ex.id)&&PL.t-PL.seg[PL.i].at>1.5&&!PL.quiet)say(l);$('#pCap').innerHTML=l?`<i></i><b>${esc(ex.pat==='idle'?l:(key.startsWith('prev')?'Next: '+ex.name+' · ':'')+l)}</b>`:''};$('#pCap').innerHTML='';PL.fig.lastI=-1;if(manual)drawFig(PL.fig,Math.max(0,PL.t-PL.seg[PL.i].at)*(+S.tempo||1))}
 $('#pSet').onclick=()=>{const p=$('#pPop');p.hidden=!p.hidden;$('#pSet').setAttribute('aria-expanded',!p.hidden);syncPop()};
 
@@ -2275,11 +2292,11 @@ function renderWork(){renderPick();renderPF();const D=$('#wDay'),Co=$('#wCoach')
  $$('[data-ms]',Co).forEach(b=>b.onclick=()=>{const m=MSUG[+b.dataset.ms],d=fday(TODAY());m[1].forEach(([f,g])=>d.entries.push({id:uid(),f,g,meal}));save();renderFood();renderWork();toast('Logged '+m[0]+' to '+meal)})}
 
 const COPRE=[['A','Current',{sk:'tan',hs:'quiff',hc:'dark',bs:'full',bulk:1}],['B','Clean-cut athlete',{sk:'light',hs:'buzz',hc:'dark',bs:'short',bulk:1.05}],['C','Mediterranean curls',{sk:'olive',hs:'curly',hc:'black',bs:'full',bulk:1.08}],['D','Man bun',{sk:'tan',hs:'bun',hc:'brown',bs:'full',bulk:1}],['E','Silver fox',{sk:'light',hs:'slick',hc:'grey',bs:'short',bulk:1.03}],['F','Power build',{sk:'brown',hs:'buzz',hc:'black',bs:'goatee',bulk:1.16}],['G','Lean & clean-shaven',{sk:'deep',hs:'buzz',hc:'black',bs:'none',bulk:.93}],['H','Blond surfer',{sk:'tan',hs:'slick',hc:'blond',bs:'stubble',bulk:1}]];
-const COOPT={fc:['Face',[['classic','Classic'],['chiseled','Chiseled'],['model','Model'],['roman','Roman nose'],['rugged','Rugged'],['boyish','Boyish']]],sk:['Skin',[['light','Light'],['tan','Tan'],['olive','Olive'],['brown','Brown'],['deep','Deep']]],hs:['Hair',[['quiff','Quiff'],['buzz','Buzz / fade'],['slick','Slicked back'],['curly','Curly'],['bun','Man bun']]],hc:['Hair colour',[['black','Black'],['dark','Dark brown'],['brown','Brown'],['blond','Blond'],['grey','Grey']]],bs:['Beard',[['full','Full'],['short','Short boxed'],['goatee','Goatee'],['stubble','Stubble'],['none','Clean-shaven']]],bulk:['Build',[['0.93','Lean'],['1','Athletic'],['1.08','Muscular'],['1.16','Power']]]};
+const COOPT={sex:['Coach',[['m','Male'],['f','Female']]],fc:['Face',[['classic','Classic'],['chiseled','Chiseled'],['model','Model'],['roman','Roman nose'],['rugged','Rugged'],['boyish','Boyish']]],sk:['Skin',[['light','Light'],['tan','Tan'],['olive','Olive'],['brown','Brown'],['deep','Deep']]],hs:['Hair',[['quiff','Quiff'],['buzz','Buzz / fade'],['slick','Slicked back'],['curly','Curly'],['bun','Man bun']]],hc:['Hair colour',[['black','Black'],['dark','Dark brown'],['brown','Brown'],['blond','Blond'],['grey','Grey']]],bs:['Beard',[['full','Full'],['short','Short boxed'],['goatee','Goatee'],['stubble','Stubble'],['none','Clean-shaven']]],bulk:['Build',[['0.93','Lean'],['1','Athletic'],['1.08','Muscular'],['1.16','Power']]]};
 function renderCoach(){const h=$('#coBox');if(!h)return;const c=coachOf();
- h.innerHTML=`<div class="cotwo"><div class="costage stage" id="coFig"></div><div class="costage stage" id="coFace"></div></div><div class="coprs">${COPRE.map(([k,n,p])=>`<button class="chip" data-cop="${k}" aria-pressed="${Object.keys(p).every(x=>String(p[x])===String(c[x]))}"><b>${k}</b> ${n}</button>`).join('')}</div>
- ${Object.entries(COOPT).map(([g,[l,o]])=>`<div class="meta" style="margin:10px 0 4px">${l}</div><div class="atype">${o.map(([v,t])=>`<button class="chip" data-cog="${g}" data-v="${v}" aria-pressed="${String(c[g])===v}">${t}</button>`).join('')}</div>`).join('')}`;
- const f=makeFig($('#coFig',h),exById('curl'),{coach:c,ambient:true,muscles:false});f.vis=true;const g=makeFig($('#coFace',h),exById('curl'),{coach:c,ambient:false,muscles:false});g.manual=true;drawFig(g,.2);{const sv=g.svg,bb=sv.querySelector('.p-t3').getBBox(),cx=bb.x+bb.width/2+.5,cy=bb.y+bb.height/2-.5,w=38;sv.setAttribute('viewBox',`${cx-w*.5} ${cy-w*.55} ${w} ${w*1.1}`);sv.setAttribute('preserveAspectRatio','xMidYMid meet')}
+ h.innerHTML=`<div class="cotwo"><div class="costage stage" id="coFig"></div><div class="costage stage" id="coFace"></div></div><div class="coprs" ${want3d()?'hidden':''}>${COPRE.map(([k,n,p])=>`<button class="chip" data-cop="${k}" aria-pressed="${Object.keys(p).every(x=>String(p[x])===String(c[x]))}"><b>${k}</b> ${n}</button>`).join('')}</div>
+ ${Object.entries(COOPT).filter(([g])=>want3d()?!['fc','hs','bulk'].includes(g):g!=='sex').map(([g,[l,o]])=>`<div class="meta" style="margin:10px 0 4px">${l}</div><div class="atype">${o.map(([v,t])=>`<button class="chip" data-cog="${g}" data-v="${v}" aria-pressed="${String(c[g])===v}">${t}</button>`).join('')}</div>`).join('')}`;
+ const f=makeFig($('#coFig',h),exById('curl'),{coach:c,ambient:true,muscles:false});f.vis=true;const g=makeFig($('#coFace',h),exById('curl'),{coach:c,ambient:false,muscles:false,headOnly:true,az:18});g.manual=true;drawFig(g,.2);if(g.three){g.muscles=false}else{const sv=g.svg,bb=sv.querySelector('.p-t3').getBBox(),cx=bb.x+bb.width/2+.5,cy=bb.y+bb.height/2-.5,w=38;sv.setAttribute('viewBox',`${cx-w*.5} ${cy-w*.55} ${w} ${w*1.1}`);sv.setAttribute('preserveAspectRatio','xMidYMid meet')}
  $$('[data-cop]',h).forEach(b=>b.onclick=()=>{S.coach={...COPRE.find(x=>x[0]===b.dataset.cop)[2]};save();renderCoach();renderAll()});
  $$('[data-cog]',h).forEach(b=>b.onclick=()=>{const g=b.dataset.cog;S.coach={...coachOf(),[g]:g==='bulk'?+b.dataset.v:b.dataset.v};save();renderCoach();renderAll()})}
 
