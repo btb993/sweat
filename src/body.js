@@ -151,7 +151,7 @@ float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mix(mix(h
    if(y<floorY+.028) col=vec3(.80,.81,.78);
    if(y>floorY+.028&&y<floorY+.037) col=vec3(.62,.86,.05);
    if(y>ankleY-.008) col=vec3(.03,.032,.036); }
- diffuseColor.rgb=mix(col,vec3(1.,.09,.04),clamp(vM,0.,1.)*.46);}`).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.20,.012,.0)*clamp(vM,0.,1.);')
+ float prim=smoothstep(.5,.6,vM),on=smoothstep(0.,.12,vM);diffuseColor.rgb=mix(col,mix(vec3(1.,.46,.0),vec3(1.,.035,.02),prim),on*mix(.34+.5*vM,.5+.3*vM,prim));}`).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=mix(vec3(.12,.05,.0),vec3(.36,.012,.0),smoothstep(.5,.6,vM))*clamp(vM,0.,1.);')
     .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vReg>1.5||(vReg>.5&&vRest.y<waistY&&vRest.y>kneeY+.115))roughnessFactor=.8;');
   };
 

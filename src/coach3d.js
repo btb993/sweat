@@ -279,7 +279,7 @@ function place(f,time){
   if(g.userData.seat){const a=joint('pelvis');g.userData.seat.position.set(0,a.y-.17,a.z)}
   const mw=b.U.mw.value;mw.fill(0);
   if(f.muscles){const pulse=.25+.75*eff*(.9+.1*Math.sin(time*5));
-    for(const [list,k] of [[f.ex.hm,1],[f.ex.hs,.45]])for(const m of list||[])for(const i of MID[m]||[])mw[i]=Math.max(mw[i],pulse*k)}
+    for(const [list,k] of [[f.ex.hm,1],[f.ex.hs,.45]])for(const m of list||[])for(const i of MID[m]||[])mw[i]=Math.max(mw[i],k===1?.62+.38*pulse:.46*pulse)}
   return {fr,joint};
 }
 const MID={chest:[1],shoulders:[2],biceps:[3],triceps:[4],forearms:[5],core:[6],obliques:[7],traps:[8],back:[9],lowback:[10],glutes:[11],quads:[12],adductors:[13],hams:[14],calves:[15]};
