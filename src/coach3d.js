@@ -116,6 +116,50 @@ function fromDrawing(b,J,sc){
 const D=(x,y,z)=>V(x,y,z).normalize();
 const both=f=>[f(1),f(-1)];
 const SPECIAL={
+  downdog:(b,t)=>({up:D(0,-lerp(.5,.66,t),lerp(.87,.75,t)),fr:D(0,-lerp(.87,.75,t),-lerp(.5,.66,t)),hip:V(0,lerp(.74,.8,t),-.12),ground:0,headTilt:.1,
+    arms:both(s=>({u:D(s*.08,-lerp(.8,.76,t),lerp(.6,.65,t)),f:D(0,-lerp(.8,.76,t),lerp(.6,.65,t))})),hands:both(()=>D(0,-.05,1)),
+    legs:both(s=>({u:D(s*.03,-lerp(.88,.87,t),-lerp(.47,.5,t)),f:D(0,-lerp(.9,.88,t),-lerp(.43,.48,t)),foot:footQ(1,-lerp(.25,.05,t))}))}),
+  forwardfold:(b,t)=>({up:D(0,lerp(.45,-.93,t),lerp(.9,.36,t)),fr:D(0,-lerp(.9,.36,t),lerp(.45,-.93,t)),hip:V(0,.88,-lerp(.04,.12,t)),ground:0,
+    arms:both(s=>({u:D(s*.12,-1,.06),f:D(s*.04,-1,lerp(.25,.1,t))})),hands:[null,null],
+    legs:both(s=>({u:D(s*.04,-1,.03),f:D(s*.03,-1,-.03),foot:Q0.clone()}))}),
+
+  warrior2:(b,t)=>{const y=lerp(.82,.68,t),x=lerp(0,.14,t),side=new THREE.Quaternion().setFromUnitVectors(V(0,0,1),V(1,0,0));
+    return {up:D(0,1,0),fr:D(0,0,1),hip:V(x,y,0),ground:0,
+    arms:both(s=>({u:D(s,lerp(-.8,0,t),0),f:D(s,lerp(-.8,0,t),.02)})),hands:[null,null],
+    legs:[{to:V(.6,.085,0),pole:V(.4,0,1),foot:side},{to:V(-.6,.085,0),pole:V(-.2,0,1),foot:Q0.clone()}]}},
+  triangle:(b,t)=>{const a=lerp(0,68,t)*RAD,arm=lerp(90,8,t)*RAD;return {up:D(Math.sin(a),Math.cos(a),0),fr:D(0,0,1),hip:V(lerp(0,-.08,t),.76,0),ground:0,
+    arms:[{u:D(Math.sin(arm),-Math.cos(arm),.08),f:D(Math.sin(arm)*.6,-Math.cos(arm),.08)},{u:D(-lerp(1,.05,t),lerp(0,1,t),0),f:D(-lerp(1,.05,t),lerp(0,1,t),0)}],hands:[null,null],
+    legs:[{u:D(.52,-.85,0),f:D(.52,-.85,0),foot:new THREE.Quaternion().setFromUnitVectors(V(0,0,1),V(1,0,0))},{u:D(-.52,-.85,0),f:D(-.52,-.85,0),foot:Q0.clone()}]}},
+  tree:(b,t)=>({up:D(0,1,0),fr:D(0,0,1),hip:V(0,.9,0),ground:0,
+    arms:both(s=>({u:D(s*lerp(.15,.28,t),lerp(-1,1,t),.04),f:D(s*lerp(.05,-.4,t),lerp(-1,1,t),.04)})),hands:[null,null],
+    legs:[{u:D(lerp(.15,.78,t),lerp(-1,-.62,t),.08),f:D(lerp(0,-.88,t),lerp(-1,-.47,t),-.06),foot:footQ(.4,-1)},{u:D(.03,-1,0),f:D(.02,-1,0),foot:Q0.clone()}]}),
+  supinetwist:(b,t)=>({up:D(0,0,-1),fr:D(0,1,0),hip:V(0,.15,.1),ground:0,headTilt:0,
+    arms:both(s=>({u:D(s,-.06,0),f:D(s,-.03,0)})),hands:[null,null],
+    legs:both(s=>({u:D(lerp(s*.08,.9,t),lerp(1,.08+s*.06,t),.4),f:D(lerp(0,.25,t),lerp(-.25,-.05,t),1),foot:null}))}),
+  pigeon:(b,t)=>({up:D(0,lerp(1,.4,t),lerp(.05,.92,t)),fr:D(0,lerp(-.05,-.92,t),lerp(1,.4,t)),hip:V(0,.2,-.1),ground:0,headTilt:lerp(0,-.3,t),
+    arms:both(s=>({to:V(s*.22,.05,lerp(.24,.55,t)),pole:V(s,.4,-.4)})),hands:both(()=>D(0,-.1,1)),
+    legs:[{u:D(.5,-.22,.84),f:D(-.97,-.03,.1),foot:footQ(-.4,-1)},{u:D(-.06,-.16,-1),f:D(0,-.05,-1),foot:footQ(-1,-.4)}]}),
+  seatedfold:(b,t)=>({up:D(0,1,lerp(.02,1.5,t)),fr:D(0,-lerp(.02,1.5,t),1),hip:V(0,.12,-.2),ground:0,headTilt:lerp(0,-.3,t),
+    arms:both(s=>({to:V(s*.17,lerp(.14,.12,t),lerp(.14,.6,t)),pole:V(s,.2,-.4)})),hands:[null,null],
+    legs:both(s=>({u:D(s*.07,-.04,1),f:D(s*.04,-.03,1),foot:footQ(.25,1)}))}),
+  quadstretch:(b,t)=>({up:D(0,1,0),fr:D(0,0,1),hip:V(0,.9,0),ground:0,
+    arms:[{u:D(.75,-.5,.25),f:D(.75,-.1,.5)},{u:D(-.08,lerp(-1,-.9,t),lerp(0,-.45,t)),f:D(.03,lerp(-1,-.6,t),lerp(0,-.8,t))}],hands:[null,null],
+    legs:[{u:D(.03,-1,0),f:D(.02,-1,0),foot:Q0.clone()},{u:D(-.02,-1,lerp(0,-.12,t)),f:D(0,lerp(-1,.92,t),lerp(0,-.4,t)),foot:null}]}),
+  chestopener:(b,t)=>({up:D(0,1,lerp(0,-.14,t)),fr:D(0,lerp(0,.14,t),1),hip:V(0,.9,0),ground:0,headTilt:lerp(0,-.12,t),
+    arms:both(s=>({u:D(s*.16,-1,lerp(0,-.6,t)),f:D(-s*lerp(0,.62,t),-1,lerp(0,-.5,t))})),hands:[null,null],
+    legs:both(s=>({u:D(s*.03,-1,0),f:D(s*.02,-1,0),foot:Q0.clone()}))}),
+  shoulderstretch:(b,t)=>({up:D(0,1,0),fr:D(0,0,1),hip:V(0,.9,0),ground:0,
+    arms:[{u:D(lerp(.1,-.8,t),lerp(-1,-.15,t),lerp(0,.6,t)),f:D(lerp(.05,-1,t),lerp(-1,-.05,t),lerp(0,.15,t))},{u:D(lerp(-.1,-.12,t),lerp(-1,-.75,t),lerp(0,.65,t)),f:D(lerp(-.05,.7,t),lerp(-1,.62,t),lerp(0,.25,t))}],hands:[null,null],
+    legs:both(s=>({u:D(s*.05,-1,0),f:D(s*.02,-1,0),foot:Q0.clone()}))}),
+  tricepstretch:(b,t)=>({up:D(0,1,0),fr:D(0,0,1),hip:V(0,.9,0),ground:0,
+    arms:[{u:D(lerp(.1,.12,t),lerp(-1,1,t),lerp(0,-.12,t)),f:D(lerp(.05,-.5,t),lerp(-1,-.75,t),lerp(0,-.45,t))},{u:D(lerp(-.1,.15,t),lerp(-1,.9,t),lerp(0,.35,t)),f:D(lerp(-.05,1,t),lerp(-1,.25,t),lerp(0,-.45,t))}],hands:[null,null],
+    legs:both(s=>({u:D(s*.05,-1,0),f:D(s*.02,-1,0),foot:Q0.clone()}))}),
+  sidebend:(b,t)=>{const a=lerp(0,28,t)*RAD,a2=a*1.5;return {up:D(Math.sin(a),Math.cos(a),0),fr:D(0,0,1),hip:V(-lerp(0,.06,t),.9,0),ground:0,
+    arms:both(s=>({u:D(s*.22+Math.sin(a2),Math.cos(a2),0),f:D(-s*.3+Math.sin(a2),Math.cos(a2),0)})),hands:[null,null],
+    legs:both(s=>({u:D(s*.03+lerp(0,.07,t),-1,0),f:D(s*.02+lerp(0,.06,t),-1,0),foot:Q0.clone()}))}},
+  mountain:(b,t)=>({up:D(0,1,0),fr:D(0,0,1),hip:V(0,.9,0),ground:0,headTilt:lerp(0,-.12,t),
+    arms:both(s=>{const a=lerp(8,172,t)*RAD;return {u:D(s*Math.sin(a),-Math.cos(a),.04),f:D(s*Math.sin(a),-Math.cos(a),.05)}}),hands:[null,null],
+    legs:both(s=>({u:D(s*.02,-1,0),f:D(s*.01,-1,0),foot:Q0.clone()}))}),
   butterfly:(b,t)=>({up:D(0,1,lerp(.08,.32,t)),fr:D(0,-.2,1),hip:V(0,.13,0),ground:0,headTilt:.1,
     arms:both(s=>({to:V(s*.05,.12,.36),pole:V(s,0,-.2)})),hands:[null,null],grip:true,
     legs:both(s=>({u:D(s*.86,lerp(.1,-.14,t),.5),f:D(-s*.88,-.05,-.28),foot:footQ(1,0)}))}),
@@ -278,7 +322,7 @@ function draw(f,time){
   return fr;
 }
 const SIDEON=new Set(['latraise','pushdown','facepull','walk','idle','highknees','squat','goblet','press','jumpsquat','backsquat','lunge','kneeraise','curl','legswing','calf','hipcircle','wallsit','stepup','swing','rdl','row','ohext','deepsquat']);
-const AZ={latraise:18,pecdeck:28,abductor:22,latpull:62,legpress:74,legcurl:72,rower:80,treadmill:62,deadlift:58,backext:76,cablecrunch:68,idle:24,press:28,curl:40,squat:55,goblet:50,butterfly:12,straddle:22,frog:52,hip9090:22,sideplank:72,sideplankk:72,sideleg:78,hydrant:32,walk:55,pullup:150,row:68,highknees:42,backsquat:58,kneeraise:40,hipcircle:25,superman:70,birddog:62,bike:78,deadbug:64};
+const AZ={mountain:20,warrior2:12,triangle:10,tree:18,supinetwist:68,pigeon:58,seatedfold:68,quadstretch:62,chestopener:62,shoulderstretch:18,tricepstretch:24,sidebend:10,downdog:78,cobra:70,forwardfold:72,warrior1:62,chair:58,calfstretch:72,savasana:70,latraise:18,pecdeck:28,abductor:22,latpull:62,legpress:74,legcurl:72,rower:80,treadmill:62,deadlift:58,backext:76,cablecrunch:68,idle:24,press:28,curl:40,squat:55,goblet:50,butterfly:12,straddle:22,frog:52,hip9090:22,sideplank:72,sideplankk:72,sideleg:78,hydrant:32,walk:55,pullup:150,row:68,highknees:42,backsquat:58,kneeraise:40,hipcircle:25,superman:70,birddog:62,bike:78,deadbug:64};
 function make(a,host,ex,opt,f={}){
   app=a;init();
   const sex=opt.coach&&opt.coach.sex==='f'?'f':'m',b=body(sex),c=app.PC[ex.pat]||app.PC.squat,pat=app.PC[ex.pat]?ex.pat:'squat';
