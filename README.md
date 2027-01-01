@@ -61,3 +61,14 @@ SWEAT works without an account; data is saved on each device. To get one account
 5. Optional: **Authentication → Providers → Google** to allow "Continue with Google".
 
 The welcome screen then offers **Create account / Sign in**, the top bar shows **Sign in** (or **Synced**), and changes reach your other device within a couple of seconds. Bike console photos stay on the device that took them.
+
+## New in this version
+- 3D coach (male or female), drag to rotate. Source in `src/`.
+- 12-week personal program, home or gym.
+- Daily menu with shopping list.
+- Free on-phone food photo recognition.
+- Workout preview video.
+
+### Before friends sign up
+In Supabase: Authentication → Sign In / Providers → Email → turn off **Confirm email**.
+Otherwise new sign-ups wait for an e-mail that the free built-in mail service may not deliver.
