@@ -72,3 +72,7 @@ The welcome screen then offers **Create account / Sign in**, the top bar shows *
 ### Before friends sign up
 In Supabase: Authentication → Sign In / Providers → Email → turn off **Confirm email**.
 Otherwise new sign-ups wait for an e-mail that the free built-in mail service may not deliver.
+
+## Friends
+
+Run `supabase-friends.sql` once in the Supabase SQL Editor. Friends are opt-in and swap 8-character codes. Only a small training summary is shared (never weight, food, check-ins or photos).
